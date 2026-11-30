@@ -252,9 +252,9 @@ go build -tags "gui desktop production" -ldflags "-H windowsgui -s -w" -o chiqui
 Para que la aplicación muestre su versión, inyecta el valor en la compilación:
 
 ```sh
-go build -ldflags "-X main.version=1.2.0" -o chiquito_de_la_calzada_cli.exe .
+go build -ldflags "-X main.version=1.3.0" -o chiquito_de_la_calzada_cli.exe .
 go build -tags "gui desktop production" \
-  -ldflags "-H windowsgui -s -w -X main.version=1.2.0" \
+  -ldflags "-H windowsgui -s -w -X main.version=1.3.0" \
   -o chiquito_de_la_calzada.exe ./gui
 ```
 
@@ -263,7 +263,7 @@ Para compilar la GUI de Windows ARM64:
 ```sh
 GOOS=windows GOARCH=arm64 CGO_ENABLED=0 \
   go build -tags "gui desktop production" \
-  -ldflags "-H windowsgui -s -w -X main.version=1.2.0" \
+  -ldflags "-H windowsgui -s -w -X main.version=1.3.0" \
   -o chiquito_de_la_calzada_arm64.exe ./gui
 ```
 
@@ -315,10 +315,10 @@ Para publicar una versión nueva:
 
 ```sh
 git add .
-git commit -m "v1.2.0: edad, laborables, zonas, ficha e ICS"
+git commit -m "v1.3.0: sonidos, días de vida y revisión de diseño"
 git push origin main
-git tag -a v1.2.0 -m "Chiquito de la Calzada v1.2.0"
-git push origin v1.2.0
+git tag -a v1.3.0 -m "Chiquito de la Calzada v1.3.0"
+git push origin v1.3.0
 ```
 
 La release queda con estos archivos:
