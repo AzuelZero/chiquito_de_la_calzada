@@ -55,10 +55,13 @@ La ventana mide 1000 × 760 y se puede redimensionar. Tiene seis pestañas:
 - El selector superior es la **zona de cálculo**: se aplica a todas las fechas
   de la app. La pastilla de al lado muestra la abreviatura y el offset actuales
   (`CET · UTC+01:00`, `CEST · UTC+02:00`…).
-- El selector **Al cambiar: hora escrita / momento real** decide qué pasa con
-  las horas al cambiar la zona de cálculo: conservar la hora de pared o
-  conservar el instante real. Si escribes una zona desconocida, el error se
-  queda bajo la cabecera hasta que la corrijas.
+- Los botones **Al cambiar de zona: hora escrita / momento real** deciden qué
+  pasa con las horas: conservar la hora de pared o ajustarla para conservar el
+  instante. La nota visible bajo la cabecera explica la elección; si se ajustan
+  horas, aparece un aviso con **Deshacer** durante unos segundos.
+- Si escribes una zona desconocida, el error se queda bajo la cabecera hasta
+  que la corrijas. Los fallos del backend o de guardado aparecen en un aviso
+  global, aunque ocurran mientras estás en otra pestaña.
 - La pestaña **Conversor** es independiente del ajuste anterior: sirve para ver
   la misma hora en otra ciudad y avisa de las horas inexistentes o repetidas por
   el cambio de hora.
@@ -252,9 +255,9 @@ go build -tags "gui desktop production" -ldflags "-H windowsgui -s -w" -o chiqui
 Para que la aplicación muestre su versión, inyecta el valor en la compilación:
 
 ```sh
-go build -ldflags "-X main.version=1.3.0" -o chiquito_de_la_calzada_cli.exe .
+go build -ldflags "-X main.version=1.3.1" -o chiquito_de_la_calzada_cli.exe .
 go build -tags "gui desktop production" \
-  -ldflags "-H windowsgui -s -w -X main.version=1.3.0" \
+  -ldflags "-H windowsgui -s -w -X main.version=1.3.1" \
   -o chiquito_de_la_calzada.exe ./gui
 ```
 
@@ -263,7 +266,7 @@ Para compilar la GUI de Windows ARM64:
 ```sh
 GOOS=windows GOARCH=arm64 CGO_ENABLED=0 \
   go build -tags "gui desktop production" \
-  -ldflags "-H windowsgui -s -w -X main.version=1.3.0" \
+  -ldflags "-H windowsgui -s -w -X main.version=1.3.1" \
   -o chiquito_de_la_calzada_arm64.exe ./gui
 ```
 
@@ -315,10 +318,10 @@ Para publicar una versión nueva:
 
 ```sh
 git add .
-git commit -m "v1.3.0: sonidos, días de vida y revisión de diseño"
+git commit -m "v1.3.1: errores globales y control visible de la zona"
 git push origin main
-git tag -a v1.3.0 -m "Chiquito de la Calzada v1.3.0"
-git push origin v1.3.0
+git tag -a v1.3.1 -m "Chiquito de la Calzada v1.3.1"
+git push origin v1.3.1
 ```
 
 La release queda con estos archivos:

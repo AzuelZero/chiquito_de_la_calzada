@@ -15,6 +15,8 @@ const FAVORITES_KEY = "chiquito.favoritos.v1";
 let zone = "local";
 let zoneText = "";
 let zoneMode = "wall";
+let pendingZoneUndo = null;
+let undoTimer = null;
 let soundEnabled = true;
 let ready = false;
 let hasDiff = false;
@@ -78,16 +80,40 @@ function cleanError(err) {
   }
 }
 
-function showError(id, message) {
-  const el = $(id);
+// Los errores de una pestaña oculta deben verse también arriba: si el backend
+// falla mientras trabajas en Edad o Ficha, no puede quedar el mensaje en el
+// panel de Diferencia, que está oculto.
+function errorIsVisible(el) {
+  if (!el) return false;
+  const panel = el.closest(".tab-panel");
+  return !(panel && panel.hidden);
+}
+
+function showGlobalError(message) {
+  const el = $("global-error");
   if (!el) return;
   el.textContent = message;
   el.hidden = false;
 }
 
+function clearGlobalError() {
+  const el = $("global-error");
+  if (el) el.hidden = true;
+}
+
+function showError(id, message) {
+  const el = $(id);
+  if (!el) return;
+  el.textContent = message;
+  el.hidden = false;
+  if (!errorIsVisible(el)) showGlobalError(message);
+}
+
 function clearError(id) {
   const el = $(id);
-  if (el) el.hidden = true;
+  if (!el) return;
+  el.hidden = true;
+  if (errorIsVisible(el)) clearGlobalError();
 }
 
 function reveal(el) {
@@ -471,6 +497,7 @@ function showZoneError() {
 }
 
 function clearZoneError() {
+  clearGlobalError();
   $("zone-select").removeAttribute("aria-invalid");
   const error = $("zone-error");
   error.hidden = true;
@@ -544,9 +571,61 @@ function applyZoneSelection(id, convertInputs) {
   $("zone-select").value = zoneDisplay(id);
 }
 
+const zoneInputIds = ["date1", "date2", "shift-date", "work-start", "work-end", "work-base", "facts-date"];
+
+function zoneInputs() {
+  return zoneInputIds.map((id) => ({ id, value: $(id) ? $(id).value : "" }));
+}
+
+function renderZoneMode() {
+  const radio = document.querySelector(`input[name="zone-mode"][value="${zoneMode}"]`);
+  if (radio) radio.checked = true;
+  const note = $("zone-mode-note");
+  if (!note) return;
+  note.textContent = zoneMode === "instant"
+    ? "Con «momento real» las horas escritas se ajustan para conservar el instante; puedes deshacer el cambio."
+    : "Se conserva la hora que has escrito; solo cambia la zona de cálculo.";
+}
+
+function hideUndoToast() {
+  clearTimeout(undoTimer);
+  const toast = $("undo-toast");
+  if (toast) toast.hidden = true;
+  pendingZoneUndo = null;
+}
+
+function showUndoToast(snapshot) {
+  pendingZoneUndo = snapshot;
+  $("undo-text").textContent = "Se ajustaron las horas a la nueva zona.";
+  $("undo-toast").hidden = false;
+  clearTimeout(undoTimer);
+  undoTimer = setTimeout(hideUndoToast, 9000);
+}
+
+async function undoZoneChange() {
+  const snapshot = pendingZoneUndo;
+  if (!snapshot) return;
+  hideUndoToast();
+  for (const { id, value } of snapshot.values) {
+    const input = $(id);
+    if (input) input.value = value;
+  }
+  zone = snapshot.zone;
+  try {
+    await updateZone();
+  } catch {
+    showGlobalError("No se pudo restaurar la zona anterior.");
+  }
+  if (hasDiff) calcDiff(false);
+  if (hasShift && lastOperation) doShift(lastOperation, false);
+  if (currentTab === "age" && $("age-birth").value) calcAge(false);
+  if (currentTab === "work" && $("work-start").value && $("work-end").value) calcWork(false);
+  if (currentTab === "facts" && $("facts-date").value) runFacts(false);
+  saveState();
+}
+
 async function convertInputsToZone(oldZone, newZone) {
-  const ids = ["date1", "date2", "shift-date", "work-start", "work-end", "work-base", "facts-date"];
-  for (const id of ids) {
+  for (const id of zoneInputIds) {
     const input = $(id);
     if (!input || !input.value) continue;
     try {
@@ -563,19 +642,26 @@ async function changeZone(id) {
     $("zone-select").value = zoneDisplay(zone);
     return;
   }
+  hideUndoToast();
   const old = zone;
+  let snapshot = null;
   if (zoneMode === "instant") {
+    snapshot = { zone: old, values: zoneInputs() };
     await convertInputsToZone(old, id);
   }
   zone = id;
   try {
     await updateZone();
-  } catch (err) {
+  } catch {
     zone = old;
     $("zone-select").value = zoneDisplay(old);
     showZoneError();
-    showError(currentTab === "shift" ? "shift-error" : "diff-error", cleanError(err));
+    clearError(currentTab === "shift" ? "shift-error" : "diff-error");
+    showGlobalError("No se pudo actualizar la zona. Se ha conservado la anterior.");
     return;
+  }
+  if (snapshot && zoneInputs().some((entry, i) => entry.value !== snapshot.values[i].value)) {
+    showUndoToast(snapshot);
   }
   saveState();
   if (hasDiff) calcDiff(false);
@@ -855,8 +941,8 @@ async function exportDiff() {
       allDay
     );
     await saveICS(ics, $("export-diff"));
-  } catch (err) {
-    showError("diff-error", cleanError(err));
+  } catch {
+    showGlobalError("No se pudo guardar el archivo .ics.");
   }
 }
 
@@ -919,8 +1005,9 @@ async function setNow(input, errorId) {
     if (input === $("date1") || input === $("date2")) scheduleDiff(0);
     if (input === $("facts-date")) runFacts(false);
     saveState();
-  } catch (err) {
-    showError(errorId, cleanError(err));
+  } catch {
+    clearError(errorId);
+    showGlobalError("No se pudo obtener la hora actual.");
   }
 }
 
@@ -1573,6 +1660,7 @@ function renderSound() {
 function activateTab(name, focus, auto = true) {
   if (!tabNames.includes(name)) name = "diff";
   currentTab = name;
+  clearGlobalError();
   tabNames.forEach((item) => {
     const tab = $(`tab-${item}`);
     const panel = $(`panel-${item}`);
@@ -1687,10 +1775,15 @@ function wireEvents() {
     saveState();
   });
 
-  $("zone-mode").addEventListener("change", () => {
-    zoneMode = $("zone-mode").value;
-    saveState();
-  });
+  for (const radio of document.querySelectorAll('input[name="zone-mode"]')) {
+    radio.addEventListener("change", () => {
+      if (!radio.checked) return;
+      zoneMode = radio.value;
+      renderZoneMode();
+      saveState();
+    });
+  }
+  $("undo-button").addEventListener("click", () => undoZoneChange());
 
   $("sound-toggle").addEventListener("click", () => {
     soundEnabled = !soundEnabled;
@@ -1818,8 +1911,9 @@ async function updateVersion() {
 }
 
 async function boot() {
+  clearGlobalError();
   if (!(await waitForBindings())) {
-    showError("diff-error", "No se pudo conectar con el backend de la aplicación.");
+    showGlobalError("No se pudo conectar con el backend de la aplicación.");
     return;
   }
 
@@ -1828,7 +1922,7 @@ async function boot() {
   await loadZones();
   await loadCountries();
   restoreState();
-  $("zone-mode").value = zoneMode;
+  renderZoneMode();
   renderSound();
   await updateZone();
   await setupDefaults();
@@ -1847,5 +1941,5 @@ document.addEventListener("DOMContentLoaded", () => {
   setupTabs();
   wireEvents();
   wireHistory();
-  boot().catch((err) => showError("diff-error", cleanError(err)));
+  boot().catch(() => showGlobalError("No se pudo iniciar la aplicación."));
 });

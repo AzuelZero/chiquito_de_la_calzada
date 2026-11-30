@@ -184,6 +184,31 @@ func TestFrontendIDsExist(t *testing.T) {
 	}
 }
 
+func TestZoneControlsExist(t *testing.T) {
+	html, err := os.ReadFile("frontend/dist/index.html")
+	if err != nil {
+		t.Fatalf("leer index.html: %v", err)
+	}
+	for _, needle := range []string{
+		`name="zone-mode"`, `value="wall"`, `value="instant"`,
+		`id="zone-mode-note"`, `id="global-error"`, `id="undo-toast"`, `id="undo-button"`,
+	} {
+		if !strings.Contains(string(html), needle) {
+			t.Errorf("index.html no contiene %s", needle)
+		}
+	}
+
+	js, err := os.ReadFile("frontend/dist/app.js")
+	if err != nil {
+		t.Fatalf("leer app.js: %v", err)
+	}
+	for _, needle := range []string{"showGlobalError", "renderZoneMode", "undoZoneChange"} {
+		if !strings.Contains(string(js), needle) {
+			t.Errorf("app.js no contiene %s", needle)
+		}
+	}
+}
+
 func TestFrontendAPIMethodsExist(t *testing.T) {
 	js, err := os.ReadFile("frontend/dist/app.js")
 	if err != nil {

@@ -37,13 +37,17 @@
           <input id="zone-select" list="zone-list" type="text" spellcheck="false" autocomplete="off" aria-describedby="zone-error" />
           <datalist id="zone-list"></datalist>
         </label>
-        <label class="zone-mode" title="Al cambiar la zona de cálculo: conservar la hora escrita o el momento real">
-          <span class="zone-mode-label">Al cambiar</span>
-          <select id="zone-mode">
-            <option value="wall">hora escrita</option>
-            <option value="instant">momento real</option>
-          </select>
-        </label>
+        <fieldset class="zone-mode" aria-describedby="zone-mode-note">
+          <legend class="zone-mode-label">Al cambiar de zona</legend>
+          <label class="zone-mode-option">
+            <input type="radio" name="zone-mode" value="wall" checked />
+            <span>Hora escrita</span>
+          </label>
+          <label class="zone-mode-option">
+            <input type="radio" name="zone-mode" value="instant" />
+            <span>Momento real</span>
+          </label>
+        </fieldset>
         <div class="zone" id="zone-chip" title="Zona horaria activa">Hora local</div>
         <button type="button" class="icon-button sound-button" id="sound-toggle" aria-pressed="true" aria-label="Sonido activado, pulsa para silenciar" title="Silenciar los sonidos de Chiquito">
           <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -57,6 +61,8 @@
     </header>
 
     <p class="zone-error" id="zone-error" role="alert" hidden></p>
+    <p class="global-error" id="global-error" role="alert" hidden></p>
+    <p class="zone-mode-note" id="zone-mode-note">Se conserva la hora que has escrito; solo cambia la zona de cálculo.</p>
 
     <main>
       <div class="tabs" role="tablist" aria-label="Herramientas de cálculo">
@@ -481,6 +487,11 @@
   </div>
 
   <div class="catchphrase" id="catchphrase" aria-hidden="true"></div>
+
+  <div class="undo-toast" id="undo-toast" role="status" aria-live="polite" hidden>
+    <span id="undo-text">Se ajustaron las horas a la nueva zona.</span>
+    <button type="button" id="undo-button">Deshacer</button>
+  </div>
 
   <dialog class="history-dialog" id="history-dialog">
     <div class="history-head">
